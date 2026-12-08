@@ -38,6 +38,7 @@ Only `name` is required. Implement the members you have a use for and leave the 
 | `didFinishLinting({ linter, filePath, number })` | no       | That run finished, whether it produced messages, failed, or timed out.                                                                                                |
 | `didChangeActiveItem()`                          | no       | The active pane item changed, or an adapter that claims one arrived. Ask again — see below.                                                                           |
 | `didChangeLintingState()`                        | no       | Linting was turned on or off for a buffer. No message changed, so nothing else says so.                                                                               |
+| `didChangeOmittedCount()`                        | no       | An enabled provider's omission count changed. Read the updated counts from the hub, even when no message changed.                                                     |
 | `dispose()`                                      | no       | Release everything. Called for you — see Teardown.                                                                                                                    |
 | `showProjectView()`                              | no       | A provider asked for the project's messages to be brought up. Honour it if you have such a view.                                                                      |
 

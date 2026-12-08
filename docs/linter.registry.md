@@ -46,13 +46,13 @@ The delegate:
 | Member                                           | Description                                                                                              |
 | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
 | `name`                                           | The name you registered.                                                                                 |
-| `setMessages(filePath, messages)`                | Replaces the messages for one file. Every message's resolved subject path must match `filePath`.         |
+| `setMessages(filePath, messages, options?)`      | Replaces the messages for one file. Every message's resolved subject path must match `filePath`.         |
 | `setMessagesAsync(filePath, messages, options?)` | Optional asynchronous preparation of one complete per-file report; resolves to whether it was published. |
 | `setAllMessages(messages)`                       | Replaces everything this delegate has published, re-bucketed by its resolved subject path.               |
 | `deleteFilePath(filePath)`                       | Drops the messages for one file.                                                                         |
 | `clearMessages()`                                | Drops all of them.                                                                                       |
 | `getMessages()`                                  | The delegate's current messages, flattened.                                                              |
-| `onDidUpdate(callback)`                          | Fires after each of the mutators above.                                                                  |
+| `onDidUpdate(callback)`                          | Observes message publications. An omitted-only update can leave the message snapshot unchanged.          |
 | `onDidDestroy(callback)`                         | Fires when the delegate is disposed.                                                                     |
 | `dispose()`                                      | Unregisters the delegate and clears its messages.                                                        |
 
@@ -88,6 +88,8 @@ module.exports = {
 ## Behavior
 
 An indie delegate is always project-scoped: its messages persist until you replace or clear them, and nothing re-runs on save or on change. Keeping them in step with the buffer is your job.
+
+Both per-file setters accept `options.omittedCount`, a nonnegative safe integer that defaults to zero. Set it to the number of findings excluded from this file's report by the producer's limits, including when no findings fit. The count is committed with the replacement and remains unchanged if preparation is cancelled or the report is rejected. Deleting a file clears its count. `clearMessages()`, `setAllMessages()` and disposal clear every count. The hub exposes counts separately from the reported messages and honors the same disabled-provider setting.
 
 Registered delegates appear alongside classic providers in `linter:toggle-linter`, grouped by `name`. Disabling a provider hides its messages from every linter surface while the delegate continues storing updates. Enabling it immediately restores its latest snapshot without asking the producer to run again. The setting is persisted in `linter.disabledProviders`; it does not stop a language server or disable its other features.
 

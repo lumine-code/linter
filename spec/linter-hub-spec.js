@@ -162,6 +162,98 @@ describe("the linter.ui handle", () => {
     expect(hub.getCursorEditor()).toBe(null);
   });
 
+  it("counts omitted diagnostics by file and project without creating messages or markers for them", async () => {
+    const editor = await lumine.workspace.open("omitted-diagnostics.js");
+    editor.setText("first\nsecond\n");
+    const file = editor.getPath();
+    const render = jasmine.createSpy("render");
+    const didChangeOmittedCount = jasmine.createSpy("didChangeOmittedCount");
+    main.consumeLinterUI(ui({ render, didChangeOmittedCount }));
+    const hub = main.provideLinterHub();
+    const delegate = main.provideLinterRegistry()({ name: "bounded-server" });
+    const layer = editor.getBuffer().linterUI.severityLayers.error;
+    const markerUpdates = [];
+    const onMarkers = layer.onDidUpdate(() => markerUpdates.push(layer.getMarkerCount()));
+    try {
+      delegate.setMessages(
+        file,
+        [0, 1].map((row) => ({
+          severity: "error",
+          excerpt: `Retained ${row}`,
+          location: {
+            file,
+            position: [
+              [row, 0],
+              [row, 1],
+            ],
+          },
+        })),
+        { omittedCount: 400 },
+      );
+      expect(hub.getCurrentOmittedCount()).toBe(400);
+      expect(hub.getOmittedCount()).toBe(400);
+      expect(hub.getMessages().length).toBe(2);
+      expect(markerUpdates).toEqual([2]);
+      render.calls.reset();
+      didChangeOmittedCount.calls.reset();
+
+      const other = `${file}.other`;
+      delegate.setMessages(other, [], { omittedCount: 1000 });
+      expect(hub.getCurrentOmittedCount()).toBe(400);
+      expect(hub.getOmittedCount()).toBe(1400);
+      expect(didChangeOmittedCount).toHaveBeenCalledTimes(1);
+      expect(render).not.toHaveBeenCalled();
+      expect(markerUpdates).toEqual([2]);
+
+      lumine.config.set("linter.disabledProviders", ["bounded-server"]);
+      expect(hub.getOmittedCount()).toBe(0);
+      expect(hub.getCurrentOmittedCount()).toBe(0);
+      expect(layer.getMarkerCount()).toBe(0);
+      lumine.config.set("linter.disabledProviders", []);
+      expect(hub.getOmittedCount()).toBe(1400);
+      expect(layer.getMarkerCount()).toBe(2);
+
+      delegate.deleteFilePath(other);
+      expect(hub.getOmittedCount()).toBe(400);
+      delegate.dispose();
+      expect(hub.getOmittedCount()).toBe(0);
+      expect(hub.getCurrentOmittedCount()).toBe(0);
+      expect(layer.getMarkerCount()).toBe(0);
+    } finally {
+      onMarkers.dispose();
+      editor.destroy();
+    }
+  });
+
+  it("commits async omission counts atomically and retires them on clear", async () => {
+    const hub = main.provideLinterHub();
+    const delegate = main.provideLinterRegistry()({ name: "async-bounded-server" });
+    const file = "/async-omitted.js";
+
+    delegate.setMessages(file, [], { omittedCount: 40 });
+    const controller = new AbortController();
+    const pending = delegate.setMessagesAsync(file, [], {
+      signal: controller.signal,
+      omittedCount: 90,
+    });
+    expect(hub.getOmittedCount()).toBe(40);
+    controller.abort();
+    expect(await pending).toBeFalse();
+    expect(hub.getOmittedCount()).toBe(40);
+
+    expect(await delegate.setMessagesAsync(file, [], { omittedCount: 90 })).toBeTrue();
+    expect(hub.getOmittedCount()).toBe(90);
+    delegate.setMessages(file, []);
+    expect(hub.getOmittedCount()).toBe(0);
+
+    const superseded = delegate.setMessagesAsync(file, [], { omittedCount: 70 });
+    delegate.setMessages(file, [], { omittedCount: 10 });
+    expect(await superseded).toBeFalse();
+    expect(hub.getOmittedCount()).toBe(10);
+    hub.clearMessages();
+    expect(hub.getOmittedCount()).toBe(0);
+  });
+
   // A UI cannot watch the workspace for this itself. The hub answers
   // `getCursorEditor` and `getCurrentMessages` from state it updates on the very
   // same event, so a UI subscribing to it separately races the hub — and loses,

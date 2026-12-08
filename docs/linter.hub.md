@@ -29,6 +29,8 @@ Every method is required. The handle is also supplied to each [`linter.ui`](lint
 | ----------------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `getMessages()`                           | `Message[]`             | The whole current set.                                                                                                                                          |
 | `getCurrentMessages()`                    | `Message[]`             | Diagnostics belonging to the active center document, adapters included.                                                                                         |
+| `getOmittedCount()`                       | `number`                | The number of diagnostics omitted by enabled providers across their current file reports.                                                                       |
+| `getCurrentOmittedCount()`                | `number`                | The number omitted for the active editor's file or an adapter's backing file. Returns zero without a file.                                                      |
 | `getCursorEditor()`                       | `TextEditor \| null`    | The active center editor, or `null` for an adapter's item.                                                                                                      |
 | `getMessagesAtPosition(editor, position)` | `Message[]`             | Diagnostics covering a buffer position, using live markers. Projected locations return their registry-owned messages.                                           |
 | `getSeverities()`                         | `Severity[]`            | The severity model, most severe first.                                                                                                                          |
@@ -73,7 +75,7 @@ Register a command's `isAvailable` predicate using `canShowProjectView()` when t
 
 ## Teardown
 
-Return a `Disposable` from the consumption callback that removes the reference to that handle. After the provider deactivates, message reads return empty results, navigation and mutation calls return `false`, and project views are unavailable. A retained handle cannot affect a later activation.
+Return a `Disposable` from the consumption callback that removes the reference to that handle. After the provider deactivates, message reads return empty results, omission counts return zero, navigation and mutation calls return `false`, and project views are unavailable. A retained handle cannot affect a later activation.
 
 ## Versioning
 
