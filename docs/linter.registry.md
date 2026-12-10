@@ -56,6 +56,10 @@ The delegate:
 | `onDidDestroy(callback)`                         | Fires when the delegate is disposed.                                                                     |
 | `dispose()`                                      | Unregisters the delegate and clears its messages.                                                        |
 
+| Optional member           | Description                                                                            |
+| ------------------------- | -------------------------------------------------------------------------------------- |
+| `isPathIgnored(filePath)` | Synchronously tests a file or directory path against the linter's current ignore glob. |
+
 Messages take the same shape as for [`linter.provider`](linter.provider.md): `severity`, `excerpt`, and `location` with `position` and at least one of `file` or `buffer` are required; `tags`, `description`, `solutions`, `reference`, `url`, `icon`, and `linterName` are optional. An explicit file identifies the subject path; otherwise a named buffer supplies its current path. Buffer-only and path-only diagnostics for the same editor are both shown.
 
 ## Minimal example
@@ -88,6 +92,8 @@ module.exports = {
 ## Behavior
 
 An indie delegate is always project-scoped: its messages persist until you replace or clear them, and nothing re-runs on save or on change. Keeping them in step with the buffer is your job.
+
+Project scanners can call `delegate.isPathIgnored?.(filePath)` to apply `linter.ignoreGlob`. Pass the whole path in its native format. Windows separators are converted to `/`, and backslashes in POSIX paths are preserved. Wildcards skip dot-prefixed path components unless the pattern matches those components explicitly. An empty glob, a missing path or a disposed delegate returns `false`. The query is optional and affects only the scanner choices that use it. Publication and scanner-specific exclusions remain independent of it.
 
 Both per-file setters accept `options.omittedCount`, a nonnegative safe integer that defaults to zero. Set it to the number of findings excluded from this file's report by the producer's limits, including when no findings fit. The count is committed with the replacement and remains unchanged if preparation is cancelled or the report is rejected. Deleting a file clears its count. `clearMessages()`, `setAllMessages()` and disposal clear every count. The hub exposes counts separately from the reported messages and honors the same disabled-provider setting.
 
