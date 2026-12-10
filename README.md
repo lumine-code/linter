@@ -81,6 +81,7 @@ Hints get no gutter dot by default, since they are meant to stay quiet. Add one:
 - [`linter.provider`](docs/linter.provider.md): consumed to collect diagnostics from linter providers such as `spell-check`.
 - [`linter.ui`](docs/linter.ui.md): consumed to hand messages, and a handle to ask about them, to whatever displays them — the `diagnostics` package, a scrollbar overview.
 - [`linter.adapter`](docs/linter.adapter.md): consumed to let non-`TextEditor` pane items, such as Jupyter notebooks, take part in linting.
+- `hover`: consumed to toggle the tooltip at the inspected diagnostic.
 
 ## Usage
 

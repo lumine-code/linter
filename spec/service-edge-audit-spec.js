@@ -54,6 +54,62 @@ describe("Linter service edge ownership", () => {
     delegates.push(delegate);
     delegate.setAllMessages([message()]);
   }
+  it("uses the inspected editor and releases each hover provider edge independently", async () => {
+    const hoverWasActive = lumine.packages.isPackageActive("hover");
+    if (hoverWasActive) await lumine.packages.deactivatePackage("hover");
+    const otherEditor = editor.copy();
+    try {
+      const pane = lumine.workspace.paneForItem(editor);
+      pane.addItem(otherEditor);
+      pane.activateItem(editor);
+      const delegate = main.provideLinterRegistry()({ name: "navigation" });
+      delegates.push(delegate);
+      delegate.setAllMessages([
+        {
+          severity: "warning",
+          excerpt: "Navigate here",
+          location: {
+            buffer: editor.getBuffer(),
+            position: [
+              [0, 2],
+              [0, 3],
+            ],
+          },
+        },
+      ]);
+      const dispatch = (name) => lumine.commands.dispatch(lumine.workspace.getElement(), name);
+      const firstToggle = jasmine.createSpy("first hover");
+      const nextToggle = jasmine.createSpy("replacement hover");
+      const first = provide("hover", { toggle: firstToggle, toggleSignatureHelp() {} });
+      spyOn(editor, "scrollToZone").and.callFake(() => pane.activateItem(otherEditor));
+      editor.setCursorBufferPosition([0, 0]);
+
+      await dispatch("linter:next");
+      expect(main.provideLinterHub().getCursorEditor()).toBe(otherEditor);
+      expect(editor.getCursorBufferPosition()).toEqual([0, 2]);
+      expect(firstToggle).toHaveBeenCalledOnceWith(editor);
+
+      const replacement = provide("hover", { toggle: nextToggle, toggleSignatureHelp() {} });
+      otherEditor.setCursorBufferPosition([0, 0]);
+      await dispatch("linter:next");
+      expect(nextToggle).toHaveBeenCalledOnceWith(otherEditor);
+      expect(firstToggle).toHaveBeenCalledTimes(1);
+
+      replacement.dispose();
+      await dispatch("linter:inspect");
+      expect(firstToggle.calls.mostRecent().args).toEqual([otherEditor]);
+
+      first.dispose();
+      otherEditor.setCursorBufferPosition([0, 0]);
+      await dispatch("linter:next");
+      expect(otherEditor.getCursorBufferPosition()).toEqual([0, 2]);
+      expect(firstToggle).toHaveBeenCalledTimes(2);
+      expect(nextToggle).toHaveBeenCalledTimes(1);
+    } finally {
+      otherEditor.destroy();
+      if (hoverWasActive) await lumine.packages.activatePackage("hover");
+    }
+  });
   it("keeps a shared classic linter active until the final real hub edge retires", async () => {
     const provider = classic("shared classic");
     const first = provide("linter.provider", provider),

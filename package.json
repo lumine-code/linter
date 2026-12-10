@@ -44,6 +44,11 @@
       "versions": {
         "^1.0.0": "consumeLinterAdapter"
       }
+    },
+    "hover": {
+      "versions": {
+        "^1.0.0": "consumeHover"
+      }
     }
   },
   "providedServices": {
