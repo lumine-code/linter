@@ -320,6 +320,20 @@ describe("awaitable linter request consistency", () => {
     expect(excerpts()).toEqual(["healthy result"]);
   });
 
+  it("reports grammar timeout before invoking a provider and consumes late failure", async () => {
+    const editor = buildEditor();
+    const grammar = deferred();
+    const settle = spyOn(editor, "whenGrammarSettled").and.returnValue(grammar.promise);
+    const pass = instance.lintEditor(editor);
+    await conditionPromise(() => settle.calls.any());
+    advanceClock(30000);
+    expect(await pass).toEqual({ status: "failed", reason: "grammar-timeout", providers: [] });
+    expect(settle.calls.mostRecent().args[0].signal.reason).toBe("grammar-timeout");
+    grammar.reject(new Error("obsolete grammar"));
+    await flush();
+    expect(pending).toEqual([]);
+  });
+
   it("ignores late results after a provider has timed out", async () => {
     const editor = buildEditor();
     spyOn(console, "error");
@@ -329,6 +343,7 @@ describe("awaitable linter request consistency", () => {
     advanceClock(30000);
     const result = await pass;
     expect(result.status).toBe("failed");
+    expect(pending[0].signal.reason).toBe("timeout");
     expect(result.providers).toContain(
       jasmine.objectContaining({
         name: provider.name,

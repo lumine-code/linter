@@ -75,14 +75,15 @@ describe("Indie prepared publication integration", () => {
     expect(Object.keys(updates[0].messages)).toEqual(["0", "1"]);
   });
 
-  it("cancels during the hook without publishing its prepared snapshot", async () => {
+  it("releases the caller before a cancelled hook rejects without publishing", async () => {
     const controller = new AbortController();
     const work = start([message("cancelled")], { signal: controller.signal });
     await until(() => hooks.length === 1);
     controller.abort();
     expect(hooks[0].work.current()).toBeFalse();
-    finish(0);
     expect(await work).toBeFalse();
+    hooks[0].reject(new Error("obsolete preparation"));
+    await Promise.resolve();
     expect(delegate.getMessages()).toEqual([]);
     expect(updates).toEqual([]);
     expect(delegate.pendingPreparations.size).toBe(0);
@@ -93,8 +94,9 @@ describe("Indie prepared publication integration", () => {
     await until(() => hooks.length === 1);
     delegate.setMessages(file, []);
     expect(hooks[0].work.current()).toBeFalse();
-    finish(0);
     expect(await work).toBeFalse();
+    finish(0);
+    await Promise.resolve();
     expect(updates.length).toBe(1);
     expect(updates[0].messages).toEqual([]);
     expect(updates[0].preparation).toBeUndefined();
