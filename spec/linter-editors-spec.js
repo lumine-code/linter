@@ -46,6 +46,101 @@ describe("lib/editor-registry discovery", () => {
     }
   });
 
+  it("looks up, pauses and releases only views of the requested buffer", () => {
+    lumine.config.set("linter.lintOnOpen", false);
+    const registry = new EditorRegistry();
+    const unrelated = lumine.workspace.buildTextEditor();
+    const first = lumine.workspace.buildTextEditor();
+    const buffer = first.getBuffer();
+    const second = lumine.workspace.buildTextEditor({ buffer });
+    try {
+      registry.registerEditor(unrelated);
+      const firstLease = registry.registerEditor(first);
+      const secondLease = registry.registerEditor(second);
+      const read = spyOn(unrelated, "getBuffer").and.callThrough();
+      expect(registry.getEditorForBuffer(buffer)).toBe(first);
+      expect(registry.hasSibling(registry.get(first))).toBeTrue();
+      registry.disableTextEditorBuffer(second);
+      expect(registry.getEditorForBuffer(buffer)).toBeUndefined();
+      expect(registry.get(unrelated)).toBeDefined();
+      registry.enableTextEditorBuffer(first);
+      const siblings = [];
+      for (const editor of [first, second]) {
+        const linter = registry.get(editor);
+        linter.onDidDestroy(() => siblings.push(registry.hasSibling(linter)));
+      }
+      firstLease.dispose();
+      expect(registry.getEditorForBuffer(buffer)).toBe(second);
+      secondLease.dispose();
+      expect(registry.getEditorForBuffer(buffer)).toBeUndefined();
+      expect(siblings).toEqual([true, false]);
+      expect(read).not.toHaveBeenCalled();
+    } finally {
+      registry.dispose();
+      first.destroy();
+      second.destroy();
+      unrelated.destroy();
+    }
+  });
+
+  for (const during of ["disable", "destroy"]) {
+    it(`keeps both views active after re-enabling during ${during} notification`, () => {
+      lumine.config.set("linter.lintOnOpen", false);
+      const registry = new EditorRegistry();
+      const first = lumine.workspace.buildTextEditor();
+      const second = lumine.workspace.buildTextEditor({ buffer: first.getBuffer() });
+      try {
+        registry.registerEditor(first);
+        registry.registerEditor(second);
+        const resume = () => registry.enableTextEditorBuffer(first);
+        if (during === "disable") registry.onDidDisableBuffer(resume);
+        else registry.get(first).onDidDestroy(resume);
+        registry.disableTextEditorBuffer(first);
+        expect(registry.isTextEditorDisabled(first)).toBeFalse();
+        expect(registry.get(first)).toBeDefined();
+        expect(registry.get(second)).toBeDefined();
+      } finally {
+        registry.dispose();
+        first.destroy();
+        second.destroy();
+      }
+    });
+  }
+
+  it("releases the workspace observer if initial discovery retires the registry", async () => {
+    const editor = await lumine.workspace.open();
+    const registry = new EditorRegistry();
+    const observe = spyOn(lumine.workspace, "observeTextEditors").and.callThrough();
+    try {
+      registry.observe(() => registry.dispose());
+      registry.activate();
+      expect(observe.calls.first().returnValue.disposed).toBeTrue();
+      expect(registry.get(editor)).toBeUndefined();
+    } finally {
+      registry.dispose();
+      editor.destroy();
+    }
+  });
+
+  it("keeps a single buffer subscription when the debounce interval changes", () => {
+    const registry = new EditorRegistry();
+    const editor = lumine.workspace.buildTextEditor();
+    const observe = spyOn(editor.getBuffer(), "onDidChange").and.callThrough();
+    const setting = "linter.lintOnChangeInterval";
+    const original = lumine.config.get(setting);
+    try {
+      registry.registerEditor(editor);
+      lumine.config.set(setting, 451);
+      lumine.config.set(setting, 452);
+      expect(observe).toHaveBeenCalledTimes(1);
+    } finally {
+      registry.dispose();
+      editor.destroy();
+      if (original === undefined) lumine.config.unset(setting);
+      else lumine.config.set(setting, original);
+    }
+  });
+
   it("keeps each explicit lease through pause and releases only its own resumed context", () => {
     lumine.config.set("linter.lintOnOpen", false);
     const registry = new EditorRegistry();

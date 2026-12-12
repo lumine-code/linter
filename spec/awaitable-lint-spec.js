@@ -138,6 +138,33 @@ describe("awaitable linter passes", () => {
     editor.destroy();
   });
 
+  it("prefers pane order to earlier embedded leases without enumerating all editors", async () => {
+    const original = buffer();
+    const embedded = lumine.workspace.buildTextEditor({ buffer: original });
+    instance.registryEditorsInit();
+    const lease = instance.registryEditors.registerEditor(embedded);
+    const editor = lumine.workspace.buildTextEditor({ buffer: original });
+    const pane = lumine.workspace.getActivePane();
+    pane.addItem(editor);
+    const left = editor.copy();
+    const split = pane.splitLeft({ items: [left], activate: false });
+    try {
+      const scan = spyOn(lumine.workspace, "getTextEditors").and.callThrough();
+      for (const expected of [left, editor, embedded]) {
+        scan.calls.reset();
+        const pass = instance.lintBuffer(original);
+        expect(scan).not.toHaveBeenCalled();
+        expect((await pass).status).toBe("completed");
+        expect(targets.at(-1)).toBe(expected);
+        if (expected !== embedded) expected.destroy();
+      }
+    } finally {
+      if (!split.isDestroyed()) split.destroy();
+      lease.dispose();
+      for (const target of [left, editor, embedded]) if (!target.isDestroyed()) target.destroy();
+    }
+  });
+
   it("discards an older detached request for the same original buffer", async () => {
     const original = buffer();
     const pending = [];
