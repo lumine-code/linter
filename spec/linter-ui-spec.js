@@ -331,6 +331,33 @@ describe("lib/linter-ui", () => {
       expect(reads).not.toHaveBeenCalled();
       expect(otherEditor.getBuffer().linterUI.messages).toEqual([other]);
     });
+
+    it("groups a late batch of editors once and reconciles only changed buffers", async () => {
+      const targets = [lumine.workspace.buildTextEditor(), lumine.workspace.buildTextEditor()];
+      extraEditors.push(...targets);
+      const direct = targets.map((target) => {
+        target.setText("const unused = 1;");
+        const diagnostic = message();
+        diagnostic.location.buffer = target.getBuffer();
+        return diagnostic;
+      });
+      const messages = [message(), ...direct];
+      publish(messages);
+      await Promise.resolve();
+      const filter = spyOn(messages, "filter").and.callThrough();
+      const unrelated = spyOn(buffer, "batchMarkerLayerUpdates").and.callThrough();
+      for (const target of targets) ui.patchEditor(target);
+      await Promise.resolve();
+
+      expect(filter).not.toHaveBeenCalled();
+      for (const [index, target] of targets.entries()) {
+        expect(target.getBuffer().linterUI.messages).toEqual([direct[index]]);
+        expect(target.getBuffer().linterUI.markerMap.size).toBe(1);
+      }
+      targets[0].setText("const unused = 2;");
+      expect(targets[0].getBuffer().linterUI.markerMap.size).toBe(1);
+      expect(unrelated).not.toHaveBeenCalled();
+    });
   });
 
   describe("rendering", () => {
@@ -1127,6 +1154,23 @@ describe("lib/linter-ui", () => {
       buffer.setPath(windows ? "C:\\project\\main.py" : "/project/main.py");
       publish([byPath(windows ? "C:\\project\\other.py" : "/project/other.py")]);
       expect(ui.getCurrentMessages()).toEqual([]);
+    });
+
+    it("reconciles path diagnostics after a rename without another publication", async () => {
+      const oldFile = byPath(windows ? "C:\\project\\old.py" : "/project/old.py");
+      const newFile = byPath(windows ? "C:\\project\\new.py" : "/project/new.py");
+      const direct = message();
+      buffer.setPath(oldFile.location.file);
+      publish([oldFile, newFile, direct]);
+      await Promise.resolve();
+      const marker = buffer.linterUI.markerMap.get(direct.key)[0];
+      expect(buffer.linterUI.markerMap.has(oldFile.key)).toBeTrue();
+
+      buffer.setPath(newFile.location.file);
+      await Promise.resolve();
+      expect(buffer.linterUI.markerMap.get(direct.key)[0]).toBe(marker);
+      expect(buffer.linterUI.markerMap.has(oldFile.key)).toBeFalse();
+      expect(buffer.linterUI.markerMap.has(newFile.key)).toBeTrue();
     });
   });
 

@@ -149,6 +149,57 @@ describe("linter marker layer", () => {
       }
     });
 
+    it("shares an untitled buffer's diagnostics only with its own splits", () => {
+      const untitled = lumine.workspace.buildTextEditor();
+      const split = untitled.copy();
+      const other = lumine.workspace.buildTextEditor();
+      const own = message("warning", 0, 0, null);
+      own.location.buffer = untitled.getBuffer();
+      const foreign = message("error", 0, 0, null);
+      foreign.location.buffer = other.getBuffer();
+      const messages = [own, foreign];
+      ui.render({ added: messages, removed: [], messages });
+      const first = createLayer(untitled);
+      const second = createLayer(split);
+      const unrelated = createLayer(other);
+      try {
+        expect(first.cache.get("data")).toEqual([own]);
+        expect(second.cache.get("data")).toBe(first.cache.get("data"));
+        expect(unrelated.cache.get("data")).toEqual([foreign]);
+        ui.render({ added: [], removed: [own], messages: [foreign] });
+        expect(first.cache.get("data")).toEqual([]);
+        expect(second.cache.get("data")).toBe(first.cache.get("data"));
+        expect(unrelated.update).not.toHaveBeenCalled();
+      } finally {
+        for (const layer of [first, second, unrelated]) layer.disposables.dispose();
+        for (const target of [untitled, split, other]) target.destroy();
+      }
+    });
+
+    it("switches path markers on rename while preserving the shared buffer markers", () => {
+      const renamed = path.join(tempDir, "new.js");
+      const direct = message("warning", 0, 0);
+      direct.location.buffer = editor.getBuffer();
+      const oldFile = message("error", 1, 1);
+      const newFile = message("info", 2, 2, renamed);
+      const messages = [direct, oldFile, newFile];
+      const split = editor.copy();
+      const first = createLayer(editor);
+      const second = createLayer(split);
+      try {
+        ui.render({ added: messages, removed: [], messages });
+        expect(first.cache.get("data")).toEqual([direct, oldFile]);
+        expect(second.cache.get("data")).toBe(first.cache.get("data"));
+        editor.getBuffer().setPath(renamed);
+        expect(first.cache.get("data")).toEqual([direct, newFile]);
+        expect(second.cache.get("data")).toBe(first.cache.get("data"));
+      } finally {
+        first.disposables.dispose();
+        second.disposables.dispose();
+        split.destroy();
+      }
+    });
+
     it("does not touch the layer when the patch concerns other files", () => {
       const layer = createLayer(editor);
 
