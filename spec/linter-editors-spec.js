@@ -55,8 +55,11 @@ describe("lib/editor-registry discovery", () => {
     const second = lumine.workspace.buildTextEditor({ buffer });
     try {
       registry.registerEditor(unrelated);
+      const paths = spyOn(buffer, "onDidChangePath").and.callThrough();
       const firstLease = registry.registerEditor(first);
       const secondLease = registry.registerEditor(second);
+      expect(paths).toHaveBeenCalledTimes(1);
+      const pathLease = paths.calls.first().returnValue;
       const read = spyOn(unrelated, "getBuffer").and.callThrough();
       expect(registry.getEditorForBuffer(buffer)).toBe(first);
       expect(registry.hasSibling(registry.get(first))).toBeTrue();
@@ -71,8 +74,10 @@ describe("lib/editor-registry discovery", () => {
       }
       firstLease.dispose();
       expect(registry.getEditorForBuffer(buffer)).toBe(second);
+      expect(pathLease.disposed).toBeFalse();
       secondLease.dispose();
       expect(registry.getEditorForBuffer(buffer)).toBeUndefined();
+      expect(pathLease.disposed).toBeTrue();
       expect(siblings).toEqual([true, false]);
       expect(read).not.toHaveBeenCalled();
     } finally {

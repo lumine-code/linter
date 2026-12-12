@@ -1,12 +1,10 @@
-const Linter = require("../lib/linter-main");
-const { getMarkerInvalidation } = require("../lib/helpers");
-
 // Validate.ui() requires didBeginLinting and didFinishLinting of every external
 // UI provider and docs/linter.ui.md documents both, so they have to actually be
 // dispatched. They were not: nothing subscribed the registry emitter to the
 // providers, and every UI in the wild carried two dead stubs.
 describe("lib/linter-main linting progress", () => {
   let instance;
+  let getMarkerInvalidation;
   let editor;
   let events;
 
@@ -52,6 +50,10 @@ describe("lib/linter-main linting progress", () => {
     lumine.config.set("linter.lintOnOpen", false);
     lumine.config.set("linter.lintOnChange", false);
     editor = await lumine.workspace.open("progress.js");
+    // Lifecycle specs can unload the package after suite discovery. The
+    // delegate and the reader must share the same marker policy WeakMap.
+    const Linter = require("../lib/linter-main");
+    ({ getMarkerInvalidation } = require("../lib/helpers"));
     instance = new Linter();
   });
 
@@ -170,6 +172,8 @@ describe("lib/linter-main linting progress", () => {
 
     delegate.setMessages(editor.getPath(), [diagnostic]);
 
+    expect(renders.length).toBe(1);
+    expect(renders[0].added[0]).toBe(diagnostic);
     expect(getMarkerInvalidation(renders[0].added[0])).toBe("never");
   });
 });

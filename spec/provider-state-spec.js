@@ -173,6 +173,35 @@ describe("linter provider message state", () => {
     openEditor.destroy();
   });
 
+  it("checks each reported path once and retires project results after a rename", async () => {
+    const openEditor = await lumine.workspace.open(filePath);
+    try {
+      instance.registryEditorsInit();
+      const delegate = instance.addIndie({ name: "indexed-project", deleteOnOpen: true });
+      const scan = spyOn(lumine.workspace, "getTextEditors").and.callThrough();
+      const lookup = spyOn(lumine.workspace, "getTextEditorsForPath").and.callThrough();
+
+      delegate.setAllMessages([
+        message("first"),
+        message("second"),
+        message("closed file", otherPath),
+      ]);
+      expect(lookup).toHaveBeenCalledTimes(2);
+      expect(visibleExcerpts()).toEqual(["closed file"]);
+      lookup.calls.reset();
+      delegate.setMessages(filePath, [], { omittedCount: 7 });
+      expect(lookup).toHaveBeenCalledTimes(1);
+      expect(delegate.getOmittedCount()).toBe(0);
+      expect(scan).not.toHaveBeenCalled();
+
+      openEditor.getBuffer().setPath(otherPath);
+      expect(visibleExcerpts()).toEqual([]);
+      expect(delegate.getMessages()).toEqual([]);
+    } finally {
+      openEditor.destroy();
+    }
+  });
+
   it("does not restore a disposed indie when its provider name is enabled again", () => {
     const delegate = instance.addIndie({ name: "indie-state-spec" });
     delegate.setMessages(filePath, [message("disposed")]);

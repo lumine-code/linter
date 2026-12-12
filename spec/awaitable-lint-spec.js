@@ -150,10 +150,14 @@ describe("awaitable linter passes", () => {
     const split = pane.splitLeft({ items: [left], activate: false });
     try {
       const scan = spyOn(lumine.workspace, "getTextEditors").and.callThrough();
+      const lookup = spyOn(lumine.workspace, "getTextEditorsForBuffer").and.callThrough();
       for (const expected of [left, editor, embedded]) {
         scan.calls.reset();
+        lookup.calls.reset();
         const pass = instance.lintBuffer(original);
         expect(scan).not.toHaveBeenCalled();
+        if (expected === embedded) expect(lookup).not.toHaveBeenCalled();
+        else expect(lookup).toHaveBeenCalledOnceWith(original);
         expect((await pass).status).toBe("completed");
         expect(targets.at(-1)).toBe(expected);
         if (expected !== embedded) expected.destroy();
