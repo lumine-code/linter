@@ -302,6 +302,23 @@ describe("lib/context-help-provider", () => {
       });
     });
 
+    it("recognizes a related location in the same file when only the buffer names it", () => {
+      const file = path.resolve("project", "src", "main.dat");
+      spyOn(buffer, "getPath").and.returnValue(file);
+      spyOn(lumine.project, "relativizePath").and.returnValue(["project", "src/main.dat"]);
+      const diagnostic = message();
+      delete diagnostic.location.file;
+      diagnostic.relatedInformation = [
+        { message: "Defined here.", location: { file, position: diagnostic.location.position } },
+      ];
+      publish([diagnostic]);
+
+      const element = provider.getHelp(editor, { row: 0, column: 8 }).contents.render();
+      expect(element.querySelector(".linter-hover-related-location").textContent).toBe(
+        "main.dat:1:7",
+      );
+    });
+
     it("uses project-relative paths for another file without conflating matching basenames", () => {
       const file = path.resolve("project", "src", "main.dat");
       const child = path.resolve("project", "includes", "main.dat");
