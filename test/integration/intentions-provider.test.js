@@ -144,6 +144,43 @@ describe("lib/intentions-provider", () => {
     assert.equal(editor.getText(), "const bar = 1;\n");
   });
 
+  it("rechecks the current findings once after a batch of promised fixes", async () => {
+    const current = mock.fn(() => messages);
+    const provider = createIntentionsProvider(current);
+    const position = [
+      [0, 6],
+      [0, 9],
+    ];
+    for (let i = 0; i < 256; i++)
+      addMessage(Promise.resolve([{ title: `Fix ${i}`, position, apply() {} }]));
+    const actions = await provider.getIntentions({ textEditor: editor, bufferPosition: [0, 7] });
+    assert.equal(actions.length, 256);
+    assert.equal(actions.at(-1).title, "Fix 255");
+    assert.equal(current.mock.callCount(), 2);
+  });
+
+  it("does not apply an offered callback after editing or renaming its document", async () => {
+    const apply = mock.fn();
+    addMessage([
+      {
+        title: "Original",
+        position: [
+          [0, 6],
+          [0, 9],
+        ],
+        apply,
+      },
+    ]);
+    const request = () => provider.getIntentions({ textEditor: editor, bufferPosition: [0, 7] });
+    const [beforeEdit] = await request();
+    editor.getBuffer().append("changed");
+    await beforeEdit.selected();
+    const [beforeRename] = await request();
+    editor.getBuffer().setPath(filePath + ".renamed");
+    await beforeRename.selected();
+    assert.equal(apply.mock.callCount(), 0);
+  });
+
   it("ignores messages without solutions, outside the cursor, or from other files", async () => {
     addMessage(undefined);
     addMessage(
