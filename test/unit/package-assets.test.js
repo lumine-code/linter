@@ -1,10 +1,9 @@
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
-const specDirectory = require("node:path").resolve(__dirname, "../../spec");
 const fs = require("fs");
 const path = require("path");
 
-const root = path.join(specDirectory, "..");
+const root = path.resolve(__dirname, "../..");
 const read = (rel) => fs.readFileSync(path.join(root, rel), "utf8");
 const exists = (rel) => fs.existsSync(path.join(root, rel));
 // The keymap/menu files are JSONC (JSON with comments and trailing commas).

@@ -165,11 +165,7 @@ describe("awaitable linter passes", () => {
         const pass = instance.lintBuffer(original);
         assert.equal(scan.mock.callCount(), 0);
         if (expected === embedded) assert.equal(lookup.mock.callCount(), 0);
-        else
-          assert.deepEqual(
-            lookup.mock.calls.map((call) => call.arguments),
-            [[original]],
-          );
+        else assert.deepEqual(globalThis.callArgs(lookup), [[original]]);
         assert.equal((await pass).status, "completed");
         assert.equal(targets.at(-1), expected);
         if (expected !== embedded) expected.destroy();

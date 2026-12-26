@@ -1,6 +1,5 @@
 const { describe, beforeEach, afterEach, it, mock } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 let LinterRegistry;
 
 describe("lib/linter-registry", () => {
@@ -67,9 +66,7 @@ describe("lib/linter-registry", () => {
 
     await registry.lint({ editor });
 
-    assert.ok(
-      clearTimeout.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [timeoutID])),
-    );
+    globalThis.assertCalledWith(clearTimeout, timeoutID);
     editor.destroy();
   });
 

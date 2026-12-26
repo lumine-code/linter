@@ -309,19 +309,16 @@ describe("lib/context-help-provider", () => {
       assert.equal(link.title, `${file}:150:3`);
       mock.method(lumine.workspace, "open", async () => editor);
       link.click();
-      assert.deepEqual(
-        lumine.workspace.open.mock.calls.map((call) => call.arguments),
+      assert.deepEqual(globalThis.callArgs(lumine.workspace.open), [
         [
-          [
-            file,
-            {
-              initialLine: 149,
-              initialColumn: 2,
-              pending: true,
-            },
-          ],
+          file,
+          {
+            initialLine: 149,
+            initialColumn: 2,
+            pending: true,
+          },
         ],
-      );
+      ]);
     });
 
     it("recognizes a related location in the same file when only the buffer names it", () => {

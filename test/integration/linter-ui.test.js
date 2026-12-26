@@ -1,6 +1,5 @@
 const { describe, beforeEach, afterEach, it, mock } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 let LinterUI;
 let normalizeMessages;
 
@@ -270,10 +269,7 @@ describe("lib/linter-ui", () => {
         [0, 10],
       ]);
       await Promise.resolve();
-      assert.deepEqual(
-        ui.onDeleteMessages.mock.calls.map((call) => call.arguments),
-        [[[replacement]]],
-      );
+      assert.deepEqual(globalThis.callArgs(ui.onDeleteMessages), [[[replacement]]]);
     });
 
     it("rebuilds a retained key when its marker invalidation policy changes", () => {
@@ -995,11 +991,7 @@ describe("lib/linter-ui", () => {
       );
       ui.flushPendingDeletions();
 
-      assert.ok(
-        ui.onDeleteMessages.mock.calls.some((call) =>
-          isDeepStrictEqual(call.arguments, [[original]]),
-        ),
-      );
+      globalThis.assertCalledWith(ui.onDeleteMessages, [original]);
     });
   });
 
@@ -1093,8 +1085,8 @@ describe("lib/linter-ui", () => {
       const layer = buffer.linterUI.severityLayers.hint;
       mock.method(layer, "findMarkers");
       buffer.insert([0, 7], "x");
-      const invalidQueries = layer.findMarkers.mock.calls
-        .map((call) => call.arguments)
+      const invalidQueries = globalThis
+        .callArgs(layer.findMarkers)
         .filter(([query]) => query.valid === false);
       assert.equal(invalidQueries.length, 1);
       assert.deepEqual(invalidQueries[0][0].intersectsRange.serialize(), [

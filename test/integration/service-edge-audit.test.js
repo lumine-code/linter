@@ -95,18 +95,12 @@ describe("Linter service edge ownership", () => {
       await dispatch("linter:next");
       assert.equal(main.provideLinterHub().getCursorEditor(), otherEditor);
       assert.deepEqual(editor.getCursorBufferPosition().toArray(), [0, 2]);
-      assert.deepEqual(
-        firstToggle.mock.calls.map((call) => call.arguments),
-        [[editor]],
-      );
+      assert.deepEqual(globalThis.callArgs(firstToggle), [[editor]]);
 
       const replacement = provide("hover", { toggle: nextToggle, toggleSignatureHelp() {} });
       otherEditor.setCursorBufferPosition([0, 0]);
       await dispatch("linter:next");
-      assert.deepEqual(
-        nextToggle.mock.calls.map((call) => call.arguments),
-        [[otherEditor]],
-      );
+      assert.deepEqual(globalThis.callArgs(nextToggle), [[otherEditor]]);
       assert.equal(firstToggle.mock.callCount(), 1);
 
       replacement.dispose();
