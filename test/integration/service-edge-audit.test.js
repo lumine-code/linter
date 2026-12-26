@@ -49,12 +49,7 @@ describe("Linter service edge ownership", () => {
       scope: "file",
       grammarScopes: ["*"],
       lintsOnChange: false,
-      lint: mock.fn(
-        (
-          (value) => async () =>
-            value
-        )([]),
-      ),
+      lint: mock.fn(globalThis.mockResult.async([])),
     };
   }
   function publish() {
