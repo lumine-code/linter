@@ -36,7 +36,7 @@ jobs:
         run: npm run format:check
 
   integration:
-    # Run the Jasmine spec suite inside a real Lumine build. The specs exercise
+    # Run the editor integration tests inside a real Lumine build. The specs exercise
     # the editor runtime (text-editor marker layers, the @lumine-code/etch view,
     # the core select-list dialog, and lumine.project.repositoryForPath),
     # so this is the single place they run in CI.
@@ -51,7 +51,6 @@ jobs:
       run:
         shell: bash
     env:
-      LUMINE_JASMINE_REPORTER: list
       LUMINE_HOME: ${{ github.workspace }}/.linter-runtime/home
       LUMINE_DISABLE_SHELLING_OUT_FOR_ENVIRONMENT: "true"
       TEMP: ${{ github.workspace }}/.linter-runtime/tmp
@@ -94,12 +93,12 @@ jobs:
       - name: Rebuild native modules for Electron
         working-directory: lumine
         run: npm run build
-      - name: Run the Jasmine spec suite
+      - name: Run the editor integration tests
         working-directory: lumine
         timeout-minutes: 20
         run: |
           if [ "$RUNNER_OS" = "Linux" ]; then
-            xvfb-run --auto-servernum npm start -- --test ../linter/spec
+            xvfb-run --auto-servernum node script/test-renderer.js ../linter/test/integration
           else
-            npm start -- --test ../linter/spec
+            node script/test-renderer.js ../linter/test/integration
           fi
